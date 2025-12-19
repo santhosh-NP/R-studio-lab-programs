@@ -1,0 +1,14 @@
+pro2
+
+
+pkgs <- c("ggplot2", "lmtest", "car")
+lapply(pkgs, function(p) if(!require(p, character.only=TRUE)) install.packages(p, dependencies=TRUE))
+set.seed(123)
+df <- data.frame(x = rnorm(100, 50, 10))
+df$y <- 5 + 2*df$x + rnorm(100, 0, 5)
+model <- lm(y ~ x, data=df)
+summary(model)
+par(mfrow=c(2,2)); plot(model); par(mfrow=c(1,1))
+cat("\nBreusch-Pagan Test:\n"); print(lmtest::bptest(model))
+cat("\nDurbin-Watson Test:\n"); print(car::durbinWatsonTest(model))
+cat("\nShapiro-Wilk Test:\n"); print(shapiro.test(resid(model)))

@@ -1,0 +1,31 @@
+pro5
+
+library(httr)
+library(jsonlite)
+library(dplyr)
+api_key <- "a1340f71"
+imdb_ids <- c(
+  "tt0111161", # Shawshank Redemption
+  "tt0068646", # The Godfather
+  "tt0071562", # The Godfather Part II
+  "tt0468569", # The Dark Knight
+  "tt0050083", # 12 Angry Men
+  "tt0108052", # Schindler's List
+  "tt0167260", # LOTR: Return of the King
+  "tt0110912", # Pulp Fiction
+  "tt0060196", # The Good, the Bad and the Ugly
+  "tt0137523"  # Fight Club
+)
+movies <- lapply(imdb_ids, function(id) {
+  url <- paste0("http://www.omdbapi.com/?i=", id, "&apikey=", api_key)
+  res <- GET(url)
+  fromJSON(content(res, "text", encoding = "UTF-8"))
+})
+movies_df <- bind_rows(movies)
+movies_clean <- movies_df %>% 
+  select(Title, Year, imdbRating, Genre, Director)
+print(movies_clean)
+file_path <- "C:/Users/santh/OneDrive/Desktop/imdb_top10.csv"
+write.csv(movies_clean, file_path, row.names = FALSE)
+shell.exec(file_path)
+cat("Saved IMDb Top 10 to Desktop and opened in Excel!\n")

@@ -1,0 +1,71 @@
+pro6
+
+
+# Parallel MapReduce Word Count in R (safe for large files)
+
+# Load parallel package
+library(parallel)
+
+# ---------------------------
+# Mapper function
+# ---------------------------
+mapper <- function(text_chunk) {
+  words <- unlist(strsplit(tolower(text_chunk), "\\W+"))  # split into words
+  words <- words[words != ""]                              # remove empty strings
+  return(table(words))                                     # local word count
+}
+
+# ---------------------------
+# Reducer function
+# ---------------------------
+reducer <- function(mapped_list) {
+  Reduce(function(x, y) {
+    all_names <- union(names(x), names(y))
+    x <- setNames(as.numeric(x[all_names]), all_names)
+    y <- setNames(as.numeric(y[all_names]), all_names)
+    x[is.na(x)] <- 0
+    y[is.na(y)] <- 0
+    return(x + y)
+  }, mapped_list)
+}
+
+# ---------------------------
+# Main Program
+# ---------------------------
+
+# Step 1: Choose file interactively
+file_path <- file.choose()  # File picker window
+if(!file.exists(file_path)) stop("File does not exist!")
+
+# Step 2: Read file in chunks
+chunk_size <- 1000  # number of lines per chunk
+con <- file(file_path, "r")  # open file connection
+all_chunks <- list()
+chunk_index <- 1
+
+repeat {
+  lines <- readLines(con, n = chunk_size, warn = FALSE)
+  if(length(lines) == 0) break  # end of file
+  all_chunks[[chunk_index]] <- paste(lines, collapse = " ")
+  chunk_index <- chunk_index + 1
+}
+# Step 3: Set up parallel processing
+close(con)
+
+num_cores <- detectCores() - 1
+cl <- makeCluster(num_cores)
+clusterExport(cl, varlist = c("mapper"))
+
+# Step 4: Map phase (parallel)
+mapped <- parLapply(cl, all_chunks, mapper)
+
+# Step 5: Stop cluster
+stopCluster(cl)
+
+# Step 6: Reduce phase (combine word counts)
+word_freq <- reducer(mapped)
+
+# Step 7: Sort and display top words
+word_freq <- sort(word_freq, decreasing = TRUE)
+cat("Top 20 words:\n")
+print(head(word_freq, 20))

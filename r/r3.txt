@@ -1,0 +1,63 @@
+pro3
+
+if(!require(recommenderlab)) install.packages("recommenderlab", dependencies = TRUE)
+if(!require(ggplot2)) install.packages("ggplot2", dependencies = TRUE)
+library(recommenderlab)
+library(ggplot2)
+data("MovieLense")
+MovieLense
+summary(MovieLense)
+str(MovieLense)
+cat("Number of users:", nrow(MovieLense), "\n")
+cat("Number of items:", ncol(MovieLense), "\n")
+cat("Rating scale:", paste(range(getRatings(MovieLense), na.rm = TRUE), collapse = " - "), "\n")
+r <- as(MovieLense, "data.frame")
+ggplot(r, aes(x = rating)) + geom_histogram(binwidth = 1, boundary = 0.5) +
+  labs(title = "Rating distribution (MovieLense)", x = "Rating", y = "Count")
+min_ratings <- 20
+ml_small <- MovieLense[rowCounts(MovieLense) >= min_ratings, ]
+cat("Users after filtering (>= ", min_ratings, " ratings): ", nrow(ml_small), "\n")
+ml_norm <- normalize(ml_small)
+set.seed(2025)
+scheme <- evaluationScheme(ml_small, method = "cross-validation", k = 5, given = 10, goodRating = 4)
+algorithms <- list(
+  "UBCF_Cosine" = list(name = "UBCF", param = list(method = "Cosine", nn = 30, normalize = "center")),
+  "IBCF_Cosine" = list(name = "IBCF", param = list(method = "Cosine", k = 30))
+)
+results_topN <- evaluate(scheme, algorithms, type = "topNList", n = c(1,3,5,10))
+results_ratings <- evaluate(scheme, algorithms, type = "ratings")
+avg_results <- lapply(results_topN, avg)
+print(avg_results)
+plot(results_topN, annotate = TRUE, legend = "topright")
+print(results_ratings)
+recomm_ubcf <- Recommender(ml_small, method = "UBCF",
+                           parameter = list(method = "Cosine", nn = 30, normalize = "center"))
+recomm_ibcf <- Recommender(ml_small, method = "IBCF",
+                           parameter = list(method = "Cosine", k = 30))
+recomm_ubcf
+recomm_ibcf
+n_recom <- 10
+pred_ubcf <- predict(recomm_ubcf, ml_small[1:5, ], n = n_recom, type = "topNList")
+pred_ibcf <- predict(recomm_ibcf, ml_small[1:5, ], n = n_recom, type = "topNList")
+as(pred_ubcf, "list")[[1]]
+cat("UBCF recommendations (user 1):\n")
+print(as(pred_ubcf, "list")[[1]])
+cat("\nIBCF recommendations (user 1):\n")
+print(as(pred_ibcf, "list")[[1]])
+movie_names <- colnames(ml_small)
+new_ratings <- rep(NA, length(movie_names))
+names(new_ratings) <- movie_names
+head(movie_names, 30)
+sample_titles <- c("Toy Story (1995)", "GoldenEye (1995)", "Pulp Fiction (1994)")
+for(t in sample_titles){
+  if(t %in% movie_names) new_ratings[t] <- 5
+}
+new_user_matrix <- as(matrix(new_ratings, nrow = 1), "realRatingMatrix")
+colnames(new_user_matrix) <- movie_names
+combined <- rbind(ml_small, new_user_matrix)
+recomm_for_new <- Recommender(ml_small, method = "UBCF",
+                              parameter = list(method = "Cosine", nn = 30, normalize = "center"))
+pred_new <- predict(recomm_for_new, new_user_matrix, n = 10, type = "topNList")
+cat("\nRecommendations for the new user (UBCF):\n")
+print(as(pred_new, "list")[[1]])
+cat("\nDone. You have trained UBCF and IBCF models, evaluated them, and produced top-N recommendations.\n")

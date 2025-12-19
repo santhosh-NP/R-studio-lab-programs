@@ -1,0 +1,39 @@
+pro4
+
+library(tm) 
+library(SnowballC) 
+library(wordcloud) 
+library(ggplot2) 
+library(dplyr) 
+library(syuzhet) 
+library(RColorBrewer) 
+setwd("C:/") 
+text <- tolower(readLines("social.txt")) 
+corpus <- Corpus(VectorSource(text)) 
+corpus <- tm_map(corpus, content_transformer(tolower)) 
+corpus <- tm_map(corpus, removePunctuation) 
+corpus <- tm_map(corpus, removeNumbers) 
+corpus <- tm_map(corpus, removeWords, stopwords("english")) 
+corpus <- tm_map(corpus, stripWhitespace) 
+corpus <- tm_map(corpus, stemDocument) 
+dtm <- DocumentTermMatrix(corpus) 
+m <- as.matrix(dtm) 
+word_freq <- sort(colSums(m), decreasing = TRUE) 
+df_words <- data.frame(word = names(word_freq), freq = word_freq) 
+top_words <- head(df_words, 15) 
+ggplot(top_words, aes(x = reorder(word, freq), y = freq)) + 
+  geom_bar(stat="identity", fill="steelblue") + 
+  coord_flip() + 
+  
+  labs(title="Top Frequent Words", x="Words", y="Frequency") 
+set.seed(123) 
+wordcloud(words = df_words$word, freq = df_words$freq, 
+          min.freq = 2, max.words=100, 
+          colors=brewer.pal(8, "Dark2")) 
+sentiments <- get_nrc_sentiment(text) 
+sentiment_score <- colSums(sentiments) 
+barplot(sentiment_score, 
+        las = 2, 
+        col = rainbow(10), 
+        main = "Sentiment Analysis of Text", 
+        ylab = "Count")

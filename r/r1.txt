@@ -1,0 +1,45 @@
+pro1:
+
+if(!require(ggplot2)) install.packages("ggplot2")
+if(!require(dplyr)) install.packages("dplyr")
+if(!require(gridExtra)) install.packages("gridExtra")
+library(ggplot2)
+library(dplyr)
+library(gridExtra)
+set.seed(123) 
+df <- data.frame(
+  Group = rep(c("A", "B", "C"), each = 100),   
+  Value = c(rnorm(100, mean = 50, sd = 10),   
+            rnorm(100, mean = 60, sd = 12),    
+            rnorm(100, mean = 55, sd = 8))    
+)
+group_means <- df %>%
+  group_by(Group) %>%
+  summarise(mean_val = mean(Value))
+p1 <- ggplot(df, aes(x = Value)) +
+  geom_density(fill = "lightblue", alpha = 0.5) +
+  geom_vline(aes(xintercept = mean(Value)), 
+             color = "red", linetype = "dashed", size = 1) +
+  labs(title = "Density Plot with Overall Mean", 
+       x = "Value", y = "Density")
+p2 <- ggplot(df, aes(x = Value)) +
+  geom_density(fill = "blue", color = "black", 
+               linetype = "dashed", alpha = 0.6) +
+  geom_vline(aes(xintercept = mean(Value)), 
+             color = "red", linetype = "dashed", size = 1) +
+  labs(title = "Customized Density Plot with Overall Mean", 
+       x = "Value", y = "Density")
+p3 <- ggplot(df, aes(x = Value, fill = Group)) +
+  geom_density(alpha = 0.5) +
+  geom_vline(data = group_means, aes(xintercept = mean_val, color = Group),
+             linetype = "dashed", size = 1) +
+  labs(title = "Grouped Density Plot with Group Means", 
+       x = "Value", y = "Density")
+p4 <- ggplot(df, aes(x = Value, fill = Group)) +
+  geom_density(alpha = 0.4) +
+  geom_vline(data = group_means, aes(xintercept = mean_val, color = Group),
+             linetype = "dashed", size = 1) +
+  labs(title = "Density Plot by Group with Mean Lines", 
+       x = "Value", y = "Density") +
+  theme(legend.position = "top")
+grid.arrange(p1, p2, p3, p4, ncol = 2)
